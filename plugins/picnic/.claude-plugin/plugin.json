@@ -8,7 +8,6 @@
   "repository": "https://github.com/xmtplabs/picnic-plugin",
   "license": "MIT",
   "keywords": ["permissions", "approvals", "gmail", "calendar", "drive", "productivity"],
-  "icon": "./assets/logo.png",
   "documentationUrl": "https://agentpicnic.com/#faq",
   "supportUrl": "https://agentpicnic.com/support",
   "privacyPolicyUrl": "https://agentpicnic.com/privacy",

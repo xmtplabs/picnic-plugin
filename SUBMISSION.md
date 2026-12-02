@@ -23,11 +23,13 @@ Open the [developer portal](https://claude.ai/directory/manage), select **Submit
 | Plugin path | `plugins/picnic` |
 | Branch or tag | `main` |
 
-Select **Validate**. This is the first run of every directory check, including whether the name `picnic` is free.
+**Plugin path must be `plugins/picnic`.** Enter it every time you validate, and don't leave it empty. The plugin is that folder. The repository root holds the marketplace file, CI and these notes, which are not part of the plugin. The portal's own advice for a repository that holds other files is to "put the plugin in a subfolder and submit that folder".
+
+Select **Validate**. It runs every directory check, including whether the name `picnic` is free. [Validation history](#validation-history) records the first run and what to expect on the next one.
 
 - **Blocking** findings stop the submission. Fix them in the repository, merge, then select **Re-validate**.
 - **Policy hold** findings don't stop the submission. An Anthropic reviewer reads the held version.
-- **Name is taken**, or **Name may be confused with an existing listing**: stop and decide on the name before going further, because the name is permanent once the plugin is listed. The approved fallback is `agentpicnic`. A rename changes `name` in `plugins/picnic/.claude-plugin/plugin.json`, the plugin entry in `.claude-plugin/marketplace.json`, the install lines in both READMEs, and the name check in `scripts/check-directory-rules.mjs`.
+- **Name is taken**, or **Name may be confused with an existing listing**: stop and decide on the name before going further, because the name is permanent once the plugin is listed. The approved fallback is `agentpicnic`. A rename changes `name` in `plugins/picnic/.claude-plugin/plugin.json`, the plugin entry in `.claude-plugin/marketplace.json`, the install lines in both READMEs, and the name check in `.github/workflows/validate.yml`.
 
 A validation result covers one commit. If anything is pushed to `main` after you validate, validate again.
 
@@ -41,7 +43,7 @@ The portal reads these from `plugin.json` and the plugin README. Check that they
 | Publisher | XMTP Labs | `author.name` |
 | Short description | Use your connected apps through Picnic, within the rules you set for each agent. | `description` |
 | Long description | Starts "Your apps, within your rules", then the canonical long description with Claude named | `plugins/picnic/README.md` |
-| Icon | The 512 pixel Picnic logo | `icon` |
+| Icon | The 512 pixel Picnic logo | The file icon.png in the manifest's folder, `plugins/picnic/.claude-plugin/` |
 | Documentation | `https://agentpicnic.com/#faq` | `documentationUrl` |
 | Support | `https://agentpicnic.com/support` | `supportUrl` |
 | Privacy policy | `https://agentpicnic.com/privacy` | `privacyPolicyUrl` |
@@ -72,6 +74,28 @@ Read each of the four acknowledgements before you select it. They are yours to m
 1. Confirm the details.
 2. Under **How new versions reach the directory**, keep **GitHub push webhook**. Setting up the webhook needs admin access to the repository on GitHub. Without it, the directory still checks `main` on a schedule.
 3. Select **Submit for review**.
+
+## Validation history
+
+### December 2, 2026: `main` at `c06d434`
+
+The portal reported 1 blocking finding and 5 warnings, "6 of 7 checks passed". Its paths started at the repository root and read `plugins/picnic/.claude-plugin/plugin.json · plugins[0] plugin.json → icon`, which suggests it read the root as a marketplace and not the plugin folder alone.
+
+| Finding | Result | What changed |
+| --- | --- | --- |
+| `LOCAL_CODE_FILE_TYPE` on the check script in `scripts/`: "Files outside the allowed list accepted only from Verified organizations" | Blocking | The script is gone. Its rules are steps in `.github/workflows/validate.yml`, and CI now fails on any file, name or folder that the finding's detail refuses, anywhere in the repository |
+| "Icon isn't at .claude-plugin/icon.png" | Note | The icon moved from `assets/` to the manifest's folder under that name, and `assets/` is gone |
+| `UNKNOWN_KEY_CROSS_TOOL` on `icon` | Warning, "No action needed" | The `icon` field is gone. The directory finds a PNG with that name in the manifest's folder without it |
+| `UNKNOWN_KEY` on `documentationUrl`, `supportUrl`, `privacyPolicyUrl` and `termsOfServiceUrl` | Warning, "No action needed" | Nothing. Anthropic's [manifest reference](https://code.claude.com/docs/en/plugins/manifest-reference#directory-listing-fields) documents these four spellings as the fields the directory reads for the listing, and the policy requires a privacy policy link and a support channel |
+| "Images and fonts passed without a code check" on the icon | Note | Nothing |
+
+When you validate again, check these:
+
+- [ ] Plugin path is `plugins/picnic`.
+- [ ] No **Blocking** finding.
+- [ ] No note about the icon's place, and no **No icon** finding. If **No icon** appears, don't save or submit yet. Add an `icon` field to `plugin.json` that holds the icon's path from the plugin folder (./.claude-plugin/icon.png), merge, and validate again. Claude Code's validator says the file becomes the listing icon only once, the first time the plugin is saved or submitted in the portal, and that changing it later does not change the icon.
+- [ ] The four `UNKNOWN_KEY` warnings on the listing links may appear again. They need no action. Claude Code 2.1.281 and later don't report them, so the portal may stop too.
+- [ ] The note that images passed without a code check may appear again, for the icon.
 
 ## What reviewers may ask for
 
