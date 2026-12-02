@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "picnic": { "type": "http", "url": "https://app.agentpicnic.com/mcp" }
+  }
+}
