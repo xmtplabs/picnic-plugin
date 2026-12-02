@@ -128,7 +128,10 @@ check("Plugin has no top-level bin/ directory", [pluginEntries.includes(join(plu
 const servers = json(join(plugin, ".mcp.json"))?.mcpServers;
 const manifest = json(join(plugin, ".claude-plugin", "plugin.json"));
 check(".mcp.json names exactly " + MCP_URL, [
-  JSON.stringify(servers) !== JSON.stringify({ picnic: { type: "http", url: MCP_URL } }) &&
+  (Object.keys(servers ?? {}).length !== 1 ||
+    Object.keys(servers.picnic ?? {}).length !== 2 ||
+    servers.picnic.type !== "http" ||
+    servers.picnic.url !== MCP_URL) &&
     'plugins/picnic/.mcp.json must hold one server, "picnic", with only "type": "http" and "url": "' + MCP_URL + '"',
   manifest && "mcpServers" in manifest && "plugin.json must not declare mcpServers",
 ]);
