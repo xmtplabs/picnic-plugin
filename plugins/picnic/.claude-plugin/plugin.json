@@ -1,0 +1,16 @@
+{
+  "name": "picnic",
+  "displayName": "Picnic",
+  "version": "1.0.0",
+  "description": "Use your connected apps through Picnic, within the rules you set for each agent.",
+  "author": { "name": "XMTP Labs", "url": "https://agentpicnic.com" },
+  "homepage": "https://agentpicnic.com",
+  "repository": "https://github.com/xmtplabs/picnic-plugin",
+  "license": "MIT",
+  "keywords": ["permissions", "approvals", "gmail", "calendar", "drive", "productivity"],
+  "icon": "./assets/logo.png",
+  "documentationUrl": "https://agentpicnic.com/#faq",
+  "supportUrl": "https://agentpicnic.com/support",
+  "privacyPolicyUrl": "https://agentpicnic.com/privacy",
+  "termsOfServiceUrl": "https://agentpicnic.com/terms"
+}

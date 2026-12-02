@@ -1,0 +1,6 @@
+{
+  "name": "agentpicnic",
+  "description": "Picnic for Claude: use your connected apps through Picnic, within the rules you set for each agent.",
+  "owner": { "name": "XMTP Labs", "url": "https://agentpicnic.com" },
+  "plugins": [{ "name": "picnic", "source": "./plugins/picnic" }]
+}
