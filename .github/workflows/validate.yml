@@ -12,12 +12,18 @@ concurrency:
   group: validate-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       DISABLE_AUTOUPDATER: "1"
+      PLUGIN: plugins/picnic
+      MCP_URL: https://app.agentpicnic.com/mcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,5 +39,98 @@ jobs:
         run: claude plugin validate ./plugins/picnic --strict
       - name: Validate the plugin against the directory profile
         run: claude plugin validate ./plugins/picnic --strict --profile directory
-      - name: Check the directory rules
-        run: node scripts/check-directory-rules.mjs
+
+      # The steps below check the whole repository, not only the plugin folder.
+      # Each one prints the paths or lines that break its rule.
+      - name: Every file is Markdown, plain text, JSON, YAML or a PNG
+        run: |
+          refused=$(
+            git ls-files -z | while IFS= read -r -d '' path; do
+              case "${path,,}" in
+                *.md | *.txt | *.json | *.yml | *.yaml | license | */license | .gitignore) accepted='@(text/plain|application/json)' ;;
+                *.png) accepted='image/png' ;;
+                *) accepted='' ;;
+              esac
+              type=$(file --brief --mime-type -- "$path")
+              [[ -n "$accepted" && "$type" == $accepted ]] || echo "$path: $type"
+            done
+          )
+          echo "$refused"
+          test -z "$refused"
+      - name: Every PNG is complete
+        run: |
+          refused=$(
+            git ls-files -z | grep --null-data -iE '\.png$' | while IFS= read -r -d '' path; do
+              end=$(tail --bytes=8 -- "$path" | od --address-radix=n --format=x1 | tr --delete ' \n')
+              [[ "$end" == 49454e44ae426082 ]] || echo "$path"
+            done
+          )
+          echo "$refused"
+          test -z "$refused"
+      - name: No package list, build file or agent instruction file, and no folder the directory refuses
+        run: |
+          folders='(^|/)(node_modules|\.claude/(skills|commands|agents|rules))/'
+          names='(^|/)(CLAUDE\.md|CLAUDE\.local\.md|AGENTS\.md|package\.json|package-lock\.json|npm-shrinkwrap\.json|composer\.json|deno\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|pubspec\.yaml|environment\.ya?ml|requirements[^/]*\.txt|constraints\.txt|CMakeLists\.txt|Taskfile\.ya?ml|(docker-)?compose\.ya?ml|\.vscode/tasks\.json)$'
+          refused=$(git ls-files | grep -iE "$folders|$names" || true)
+          echo "$refused"
+          test -z "$refused"
+      - name: No macOS or Windows system file
+        run: |
+          refused=$(git ls-files | grep -iE '(^|/)(\.DS_Store|Thumbs\.db|desktop\.ini|__MACOSX)(/|$)' || true)
+          echo "$refused"
+          test -z "$refused"
+      - name: No executable file, symbolic link, submodule, .gitattributes or .gitmodules
+        run: |
+          refused=$(git ls-files --stage | grep -E '^(100755|120000|160000) |[[:space:]/]\.git(attributes|modules)$' || true)
+          echo "$refused"
+          test -z "$refused"
+      - name: Every file and folder name works on Windows and macOS
+        run: |
+          refused=$(git ls-files | grep -iE '[^A-Za-z0-9._/-]|\.(/|$)|(^|/)(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.[^/]*)?(/|$)' || true)
+          echo "$refused"
+          test -z "$refused"
+      - name: No two paths differ only by capitalization
+        run: |
+          refused=$(git ls-files | tr '[:upper:]' '[:lower:]' | sort | uniq --repeated)
+          echo "$refused"
+          test -z "$refused"
+      - name: No PNG file name in backticks or a code block in Markdown
+        run: |
+          names=$(git ls-files | grep -iE '\.png$' | sed 's#.*/##; s#[.]#[.]#g' | tr '[:upper:]' '[:lower:]' | sort --unique | paste --serial --delimiters='|')
+          test -n "$names" || exit 0
+          refused=$(git ls-files -z | grep --null-data -iE '\.md$' | xargs --null awk -v names="$names" '
+            FNR == 1 { fenced = 0 }
+            /^[[:space:]]*(```|~~~)/ { fenced = !fenced; next }
+            {
+              line = tolower($0)
+              found = fenced && line ~ names
+              count = split(line, spans, "`")
+              for (i = 2; i <= count; i += 2) if (spans[i] ~ names) found = 1
+              if (found) print FILENAME ":" FNR ": " $0
+            }
+          ')
+          echo "$refused"
+          test -z "$refused"
+
+      # The steps below check the plugin folder.
+      - name: The plugin README has at least 40 words outside code blocks
+        run: |
+          words=$(awk '/^[[:space:]]*(```|~~~)/ { fenced = !fenced; next } !fenced' "$PLUGIN/README.md" | wc --words)
+          echo "$words words"
+          test "$words" -ge 40
+      - name: The plugin has a license
+        run: test -s "$PLUGIN/LICENSE"
+      - name: The plugin has at most 512 files, and no text file of 256 KiB or more
+        run: |
+          count=$(git ls-files -- "$PLUGIN" | wc --lines)
+          echo "$count files"
+          test "$count" -le 512
+          refused=$(find "$PLUGIN" -type f -size +262143c ! -iname '*.png')
+          echo "$refused"
+          test -z "$refused"
+      - name: The MCP entry is exactly Picnic's production server
+        run: |
+          jq --exit-status --arg url "$MCP_URL" '. == {mcpServers: {picnic: {type: "http", url: $url}}}' "$PLUGIN/.mcp.json"
+          jq --exit-status 'has("mcpServers") | not' "$PLUGIN/.claude-plugin/plugin.json"
+      - name: The plugin name is picnic
+        run: jq --exit-status '.name == "picnic"' "$PLUGIN/.claude-plugin/plugin.json"
